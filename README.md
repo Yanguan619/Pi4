@@ -11,7 +11,9 @@
   &nbsp;
   <a href="https://weiguangzhao.github.io/GameRealm/"><img src="docs/assets/dataset-badge.svg" alt="GameRealm Dataset" height="36"></a>
   &nbsp;
-  <a href="https://huggingface.co/spaces/yyfz233/Pi4"><img src="docs/assets/huggingface-demo-badge.svg" alt="Hugging Face Demo" height="36"></a>
+  <a href="https://huggingface.co/yyfz233/Pi4"><img src="docs/assets/huggingface-weights-badge.svg" alt="Weights" height="36"></a>
+  &nbsp;
+  <a href="https://huggingface.co/spaces/yyfz233/Pi4"><img src="docs/assets/huggingface-demo-badge.svg" alt="Demo" height="36"></a>
 </p>
 
 <p>
@@ -19,7 +21,6 @@
   <a href="#quickstart">Quickstart</a> &nbsp;·&nbsp;
   <a href="#python-api">Python API</a> &nbsp;·&nbsp;
   <a href="docs/inference.md">Inference Guide</a> &nbsp;·&nbsp;
-  <a href="https://huggingface.co/yyfz233/Pi4">Weights</a> &nbsp;·&nbsp;
   <a href="#citation">Citation</a>
 </p>
 
