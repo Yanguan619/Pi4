@@ -113,8 +113,13 @@ class OMSession:
                 acl.rt.set_context(ctx)
 
     # ---- inference -------------------------------------------------------
-    def run(self, inputs, out_specs):
-        """inputs: list[np.ndarray]; out_specs: list[(dtype, shape)]."""
+    def run(self, inputs, out_specs, skip_upload=()):
+        """inputs: list[np.ndarray]; out_specs: list[(dtype, shape)].
+
+        ``skip_upload`` lists input indices whose device buffer already holds
+        the right bytes (e.g. a feature table reused across output chunks);
+        they are counted but not copied again.
+        """
         if len(inputs) != self.input_num:
             raise ValueError(
                 f"{self.model_path}: expected {self.input_num} inputs "
@@ -126,6 +131,8 @@ class OMSession:
             )
 
         for index, (array, size) in enumerate(zip(inputs, self.input_sizes)):
+            if index in skip_upload:
+                continue
             array = np.ascontiguousarray(array)
             if array.nbytes != size:
                 raise ValueError(

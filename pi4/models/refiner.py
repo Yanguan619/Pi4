@@ -1,7 +1,10 @@
 import torch
 from torch import nn
 from torch.nn import functional as F
-from flex_gemm.nn import SparsePool3d, SparseUpsample3d, SubmanifoldConv3d
+try:  # upstream (CUDA/Triton); this fork ships a torch-only fallback
+    from flex_gemm.nn import SparsePool3d, SparseUpsample3d, SubmanifoldConv3d
+except ImportError:
+    from flex_gemm_npu.nn import SparsePool3d, SparseUpsample3d, SubmanifoldConv3d
 
 
 class SparseResidual(nn.Module):

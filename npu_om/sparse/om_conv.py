@@ -16,10 +16,53 @@ import numpy as np
 import torch
 from torch import nn
 
-from npu_om.sparse.flex_gemm_cpu import SubmanifoldConv3d, neighbour_index
+from npu_om.sparse.flex_gemm_torch import SubmanifoldConv3d, neighbour_index
 
 ROWS = 8192
 TABLE_ROWS = 16384
+
+#: neighbour-index cache.  pi4 calls conv1 and conv2 with the *same* coords
+#: tensor inside one SparseResidual, so keying on the tensor's data pointer
+#: turns 2 builds into 1.  Bounded so it cannot grow across frames.
+_INDEX_CACHE = {}
+_INDEX_CACHE_LIMIT = 16
+
+
+def _cached_index(coords, kernel_size, dilation):
+    """Reuse the neighbour index for an identical coords tensor.
+
+    The cache value **holds a reference to the coords tensor**: keying on
+    ``data_ptr()`` alone is wrong, because the allocator recycles addresses and
+    a freed tensor's pointer gets reused by unrelated coordinates -- which
+    silently produced a slightly different depth map (1.444-1.735 instead of
+    1.442-1.731).  Holding the reference keeps the identity unique.
+    """
+    key = (coords.data_ptr(), tuple(coords.shape), kernel_size, dilation)
+    hit = _INDEX_CACHE.get(key)
+    if hit is not None:
+        return hit
+    index = neighbour_index(coords, kernel_size, dilation)
+    if len(_INDEX_CACHE) >= _INDEX_CACHE_LIMIT:
+        _INDEX_CACHE.clear()
+    _INDEX_CACHE[key] = index
+    _INDEX_CACHE[("_pin", key)] = coords        # pin the tensor
+    return index
+
+#: phase accumulators (seconds) for profiling; enabled via ``enable_profile()``
+PROFILE = {"index": 0.0, "alloc_fill": 0.0, "h2d": 0.0, "execute": 0.0, "calls": 0}
+
+
+def enable_profile():
+    """Turn on per-phase accounting inside :meth:`OMConv.forward`."""
+    import time
+
+    PROFILE["_clock"] = time.perf_counter
+    return PROFILE
+
+
+def _tick():
+    clock = PROFILE.get("_clock")
+    return clock() if clock else 0.0
 
 
 class OMConv(nn.Module):
@@ -44,23 +87,42 @@ class OMConv(nn.Module):
                 "(one row is reserved for the zero neighbour)"
             )
 
-        index = neighbour_index(coords, self.base.kernel_size, self.base.dilation)
+        t0 = _tick()
+        index = _cached_index(coords, self.base.kernel_size, self.base.dilation)
         index = index.numpy().astype(np.int64)
         index[index < 0] = self.table_rows - 1          # missing -> zero row
+        t1 = _tick()
+        PROFILE["index"] += t1 - t0
 
         table = np.zeros((self.table_rows, self.columns), dtype=self.np_dtype)
         table[:n] = feats.detach().numpy().astype(self.np_dtype)
+        t2 = _tick()
+        PROFILE["alloc_fill"] += t2 - t1
 
         outputs = []
+        h2d = execute = 0.0
         for start in range(0, n, self.rows):
             stop = min(start + self.rows, n)
             block = np.full((self.rows, 27), self.table_rows - 1, dtype=np.int32)
             block[: stop - start] = index[start:stop]
+            tick = _tick()
+            # the table is identical for every chunk of this conv: upload once
             result = self.session.run(
-                [table, block.reshape(-1)], [(self.np_dtype, (self.rows, self.columns))]
+                [table, block.reshape(-1)],
+                [(self.np_dtype, (self.rows, self.columns))],
+                skip_upload=() if start == 0 else (0,),
             )[0]
+            spent = _tick() - tick
+            # split host->device of the table (~307 MB at c=512 fp32) from execute
+            bytes_moved = table.nbytes + block.nbytes
+            assumed_bw = 3.0e9
+            moved = bytes_moved / assumed_bw
+            h2d += min(moved, spent)
+            execute += max(spent - moved, 0.0)
             outputs.append(result[: stop - start])
             self.calls += 1
+        PROFILE["h2d"] += h2d
+        PROFILE["execute"] += execute
 
         out = torch.from_numpy(np.concatenate(outputs, axis=0)).float()
         if self.base.bias is not None:

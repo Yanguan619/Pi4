@@ -2,7 +2,7 @@
 
 This is the reference side of the sparse path: the module tree is upstream's
 own ``DepthRefiner`` (encoder/decoder/point head untouched), but the sparse
-ops come from ``flex_gemm_cpu``, whose convolution is bit-exact against the
+ops come from ``flex_gemm_torch``, whose convolution is bit-exact against the
 pinned library.  Small input by default -- the refiner is the expensive part
 (v038 measured 186 s/store for the all-CPU variant).
 """

@@ -1,0 +1,128 @@
+{
+  "baseline_512x288_8views": {
+    "source": "reports/baseline_8view_v2.log (2 次取中位数)",
+    "stage_median_ms": {
+      "preprocess": 127.2,
+      "encoder": 542.2,
+      "decoder": 2561.7,
+      "readout": 44.5,
+      "point_head": 512.5,
+      "refiner": 70723.3,
+      "heads": 3728.6,
+      "total": 78240.1
+    },
+    "total_s": 78.24,
+    "peak_rss_mib": 3732.2,
+    "depth_range": [
+      1.442122220993042,
+      1.7310843467712402
+    ],
+    "confidence_mean": 0.11758274585008621,
+    "finite": true,
+    "v038_record_total_s": 80.442,
+    "ratio_vs_v038": 0.97
+  },
+  "what_changed_vs_v1": {
+    "artifacts": "全部 12 个 OM/权重/输入哈希不变（BASELINE_MATCH，见 reports/baseline_v2_verify.log）",
+    "code": [
+      "稀疏卷积的邻域索引按 coords 走缓存：pi4 在同一 SparseResidual 里用同一份坐标调 conv1/conv2，2 次构造降到 1 次",
+      "同一 conv 的多块输出不再重复上传特征表：原先每个 8192 行块都重传整张表"
+    ],
+    "effect": {
+      "refiner_s": {
+        "v1": 101.4,
+        "v2": 70.72
+      },
+      "total_s": {
+        "v1": 108.61,
+        "v2": 78.24
+      },
+      "vs_v038": {
+        "v1": 1.35,
+        "v2": 0.97
+      }
+    }
+  },
+  "correctness_gate": {
+    "rule": "优化不得改变数值：depth_range / confidence_mean 必须与 v1 完全一致",
+    "v1": {
+      "depth_range": [
+        1.442122220993042,
+        1.7310843467712402
+      ],
+      "confidence_mean": 0.11758274585008621
+    },
+    "v2": {
+      "depth_range": [
+        1.442122220993042,
+        1.7310843467712402
+      ],
+      "confidence_mean": 0.11758274585008621
+    },
+    "verdict": "一致",
+    "caught_bug": "第一版缓存用 coords.data_ptr() 作键，分配器回收地址后命中错误条目，深度范围漂到 1.444-1.735；改为在缓存值里持有 coords 张量以固定身份后恢复正常"
+  },
+  "unchanged_from_v1": {
+    "per_stage_rel_l2": {
+      "acfp16_t1": {
+        "encoder": 0.004311,
+        "decoder": 0.007897,
+        "camera_pose": 0.000634,
+        "metric_scale": 0.004739,
+        "point/rays": 0.000382,
+        "point/log_depth": 0.013037,
+        "point/logits": 0.001784,
+        "point/feature": 0.007888
+      },
+      "fp32_allow_t1": {
+        "encoder": 0.004371,
+        "decoder": 0.007855,
+        "camera_pose": 0.000632,
+        "metric_scale": 0.004861,
+        "point/rays": 0.000369,
+        "point/log_depth": 0.013356,
+        "point/logits": 0.001763,
+        "point/feature": 0.007847
+      },
+      "fp32_allow_t8": {
+        "encoder": 0.004232,
+        "decoder": 0.008028,
+        "camera_pose": 0.000798,
+        "metric_scale": 0.001731,
+        "point/rays": 0.001029,
+        "point/log_depth": 0.037376,
+        "point/logits": 0.001524,
+        "point/feature": 0.008111
+      }
+    },
+    "end_to_end_512x288": {
+      "8views": {
+        "source": "reports/pipeline_om_compare_512.log",
+        "local_points": 0.06792,
+        "confidence": 0.01524,
+        "camera_poses": 0.006455,
+        "metric_scale": 0.02081,
+        "ref_s": 371.3,
+        "om_s": 107.7
+      },
+      "1view": {
+        "source": "reports/cmp_1view_fp16.log",
+        "local_points": 0.1995,
+        "confidence": 0.03691,
+        "camera_poses": 0.01337,
+        "metric_scale": 0.05478,
+        "ref_s": 46.8,
+        "om_s": 15.0
+      },
+      "1view_fp32_sparse_gemm": {
+        "source": "reports/cmp_1view_fp32.log",
+        "local_points": 0.1995,
+        "confidence": 0.03691,
+        "camera_poses": 0.01337,
+        "metric_scale": 0.05478,
+        "om_s": 191.5,
+        "note": "与 fp16 逐位相同 -> 稀疏 GEMM 精度不是误差源（见 README §13）"
+      }
+    }
+  }
+}

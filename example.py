@@ -28,11 +28,17 @@ def main():
         action="store_true",
         help="export browser-viewer data with a 40 MB point-cloud budget",
     )
+    parser.add_argument("--device", type=str, default="npu", help="device to run the model on")
     arguments = parser.parse_args()
     if arguments.output.exists():
         raise FileExistsError(f"Choose a new output directory: {arguments.output}")
 
     import torch
+
+    if arguments.device == "npu":
+        import torch_npu  # noqa: I001
+        from torch_npu.contrib import transfer_to_npu # noqa: I001
+        torch_npu.npu.set_compile_mode(jit_compile=False)
 
     from pi4 import Pi4
     from pi4.io import load_images
@@ -55,9 +61,17 @@ def main():
         .float()
         .div_(255)
         .unsqueeze(0)
-        .cuda()
+        .to(arguments.device)
     )
-    model = Pi4.from_pretrained(arguments.weights).cuda()
+    # The published geometry-only checkpoint has no motion weights; strict=True
+    # would refuse it. Whatever stays on `meta` is that branch, which forward
+    # only touches when tracking is requested.
+    model = Pi4.from_pretrained(arguments.weights, strict=False)
+    if any(p.is_meta for p in model.parameters()):
+        if arguments.query_frame is not None:
+            raise SystemExit("checkpoint has no motion weights; drop --query-frame")
+        model.motion_decoder = model.tracker = model.motion_mask = None
+    model = model.float().cuda()
     prediction = model(images, query_frame=arguments.query_frame)
     scene = save_visualization(
         arguments.output, frames, prediction, metadata, viewer=arguments.viewer

@@ -11,22 +11,38 @@ readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = [
-    "torch==2.12.1",
     "safetensors>=0.4",
     "huggingface-hub>=0.27",
-    "triton==3.7.1; sys_platform == 'linux'",
-    "flex_gemm @ git+https://github.com/JeffreyXiang/FlexGEMM.git@b2fadb29d41846c7981ade6801ffc689fae119cf",
 ]
 
 [project.optional-dependencies]
 example = ["numpy", "Pillow", "opencv-python-headless"]
+cuda = [
+    "torch==2.12.1",
+    "triton==3.7.1; sys_platform == 'linux'",
+    "flex_gemm @ git+https://github.com/JeffreyXiang/FlexGEMM.git@b2fadb29d41846c7981ade6801ffc689fae119cf",
+]
+npu = [
+    # torch and torch-npu are a strict pair (torch-npu requires torch==X.*) and
+    # must match the driver image; 2.7.1 with cp311/aarch64 is what the 310P box
+    # runs.  A plain pin here is satisfied by both `2.7.1` and `2.7.1+cpu`, but
+    # on x86_64 PyPI resolves it to the CUDA build -- install through
+    # requirements-npu.txt to get the +cpu wheel from the PyTorch index.
+    "torch==2.7.1",
+    "torch-npu==2.7.1",
+    "numpy>=1.26,<2",
+    "Pillow>=10",
+    "opencv-python-headless",
+]
 
 [project.urls]
 Repository = "https://github.com/yyfz/Pi4"
 "Model weights" = "https://huggingface.co/yyfz233/Pi4"
 
 [tool.setuptools.packages.find]
-include = ["pi4", "pi4.*"]
+# flex_gemm_npu is installed alongside so `import pi4` works from any cwd; the
+# name cannot shadow upstream flex_gemm on a CUDA box.
+include = ["pi4", "pi4.*", "flex_gemm_npu", "flex_gemm_npu.*"]
 namespaces = false
 
 [tool.setuptools]

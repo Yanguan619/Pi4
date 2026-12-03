@@ -1,0 +1,25 @@
+# NPU 推理环境（310P / 910B）。
+#
+# torch 与 torch-npu 是严格配对：torch-npu 的元数据直接写 `torch==X.*`，且两者
+# 都要与驱动镜像里的 CANN 对齐，升级前先看 torch-npu 的 requires_dist。
+#
+# 镜像源按环境替换。torch 的 +cpu 轮子只在 PyTorch 官方源有，所以单独给一条
+# --extra-index-url；其余包走上面的 PyPI 镜像。
+--index-url https://mirrors.cloud.tencent.com/pypi/simple
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# x86_64 上必须显式要 +cpu，否则 PyPI 轮子会拖进几 GB 的 nvidia CUDA 依赖；
+# aarch64 的 PyPI 轮子本身就是 CPU 构建（那些 nvidia 依赖带 platform_machine 标记），
+# 所以保持不加后缀，免得重装一套一模一样的 torch。
+torch==2.7.1+cpu; platform_machine == "x86_64"
+torch==2.7.1; platform_machine == "aarch64"
+torch-npu==2.7.1
+
+# 板上实测版本，改这里等于改 lock
+safetensors==0.8.0
+numpy==1.26.4
+Pillow==12.3.0
+opencv-python-headless==4.11.0.86
+
+# 其余依赖（含 huggingface-hub）由 extra 声明
+-e .[npu]

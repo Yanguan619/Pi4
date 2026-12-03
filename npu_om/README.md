@@ -13,7 +13,7 @@ CPU 侧只保留轻量胶水（位置编码、时间门、位姿 SVD、度量尺
 **精度（与纯 CPU 参考比）**：位姿 6.5e-3、置信度 1.5e-2、度量尺度 2.1e-2、点图 6.8e-2（8 视角）；
 单视角点图 2.0e-1 —— 偏差随视角减少而放大。逐阶段校验见 §5，全链路见 §12。
 
-**已排除的怀疑方向**：把细化 GEMM 从 fp16 改成 fp32，四个输出**逐位相同**（§13）——
+**已排除的怀疑方向**：把细化 GEMM 从 fp16 改成 fp32，四个输出**逐位相同**（§14）——
 稀疏 GEMM 精度不是误差来源，别再从那里入手。
 
 **未验证**：1920×1088（文档记录的三个编译坑）、运动/跟踪分支、池化/上采样只有源码语义 + 双实现校验
@@ -282,7 +282,7 @@ REFINER_OM_MATCH
 
 | 文件 | 作用 |
 | --- | --- |
-| `sparse/flex_gemm_cpu.py` | 三个算子的 CPU 实现（卷积语义与库逐位一致） |
+| `sparse/flex_gemm_torch.py` | 三个算子的 **torch 原生等价实现**（device-agnostic；板上无 GPU/NPU 后端，故运行在 CPU。卷积语义与库逐位一致） |
 | `sparse/probe_flexgemm_reference.py` | 让真 flex_gemm 在无 CUDA 板子上跑起来（triton 桩 + 纯 PyTorch 邻域路径） |
 | `sparse/export_sparse_gemm.py` | 追踪导出 `Gather→Reshape→MatMul` |
 | `sparse/build_sparse_om_handmade.py` | 手写 ONNX（C≥256 时 tracing 会物化 226 MB 中间量，慢几十倍） |
@@ -349,11 +349,16 @@ ATC 按 `auto_optimizer → onnxslim → original` 回退。
 
 ## 11. 基线（512×288 / 8 视角 / 常驻 / 全 OM）
 
+> **注意有两个基线版本**：[v1](baseline/v1/README.md) 是冻结的原始实现（108.61 s）；
+> [v2](baseline/v2/README.md) 是性能优化后（**78.24 s**，0.97× v038）。两者用同一批 OM，
+> 差别只在运行时代码。下面这节保留 v1 的数字，便于对照"优化前是多少"。
+
+
 > **本节的数字已冻结在 [baseline/v1/](baseline/v1/README.md)**：逐产物 `sha256`、环境版本、
 > 复现与校验命令。改动任何产物请新建 `v2/`，不要覆盖 v1。
 
 
-先用向量化索引把细化拉到可测区间（`flex_gemm_cpu.py` 保留 Python 版做参照，
+先用向量化索引把细化拉到可测区间（`flex_gemm_torch.py` 保留 Python 版做参照，
 `tools/check_index_equivalence.py` 逐位校验：`INDEX_EQUIVALENCE_OK`，
 conv `max_abs=0.0`、池化/上采样完全相同）。细化从 ~17 min/帧降到 **13.9 s/帧**（约 73×）。
 
@@ -419,16 +424,32 @@ conv `max_abs=0.0`、池化/上采样完全相同）。细化从 ~17 min/帧降�
 另外一个副产品：**全 CPU 参考 371.3 s vs 全 OM 107.7 s（3.4×）**——这是这条 OM 路径的
 实际收益，比 v038 那份"常驻 vs 新进程"的对比更能说明问题。
 
-## 13. 精度归因：把细化 GEMM 改成 fp32 的零结果（反证）
+## 13. 稀疏 GEMM 的 msprof 采集与分析
 
-### 13.1 结论先说
+RC 板采不了可分析的 profiling（`--export=on` 不支持、host 侧分析被跳过、AICore 恒 0%），
+改在健康的 `310P-ema`（310P3×4）上用同一个 OM 采集。完整数据与结论见
+[profiling/README.md](profiling/README.md)，分析报告是 [profiling/op_report.md](profiling/op_report.md)。
+
+三条要点：
+
+1. **同一批 OM 在健康机快 1.8×**（c512：37.02 ms → 20.88 ms，带宽 4.1 → 7.3 GB/s）——
+   这是 RC 板共享内存缺陷的量化后果。
+2. **设备侧瓶颈不是矩阵乘**：`GatherV2` 占 56.2% 且 scalar-bound，`BatchMatMulV2`
+   占 43.8%（大 shape cube 利用率 94%，健康）。
+3. **算子级 profiling 只看到约 1/3 的成本**：c512 一次调用墙钟 20.88 ms，
+   `ModelExecute` 只报 6.5 ms，缺口 ~14 ms 是 151 MB 特征表上传，`op_summary` 与
+   `api_statistic` 都没归到它——这正是"同 conv 多块不重复传表"能省 28% 的原因。
+
+## 14. 精度归因：把细化 GEMM 改成 fp32 的零结果（反证）
+
+### 14.1 结论先说
 
 **稀疏 GEMM 的计算精度不是这条链路的误差来源。** 把细化里 5 个通道的 GEMM 全部改成 fp32 后，
 四个下游输出与 fp16 版**逐位相同**（相对误差四位有效数字全等），耗时涨 12.8 倍。
 
 所以：**不要再往"细化 GEMM 的 fp16 累加"上投入**。它既不是问题，改它也没有收益。
 
-### 13.2 实验设置（可复现，单变量）
+### 14.2 实验设置（可复现，单变量）
 
 | 项 | 取值 |
 | --- | --- |
@@ -448,7 +469,7 @@ python3 npu_om/validate/compare_full.py --weights … --om-dir /work/om \
 # 只把最后一项换成 --sparse-dtype fp32 重跑
 ```
 
-### 13.3 结果（反证本身）
+### 14.3 结果（反证本身）
 
 | 输出 | fp16 GEMM | fp32 GEMM | 差异 |
 | --- | ---: | ---: | --- |
@@ -461,7 +482,7 @@ python3 npu_om/validate/compare_full.py --weights … --om-dir /work/om \
 
 原始日志：[cmp_1view_fp16.log](reports/cmp_1view_fp16.log) · [cmp_1view_fp32.log](reports/cmp_1view_fp32.log)
 
-### 13.4 为什么这个反证成立
+### 14.4 为什么这个反证成立
 
 * fp16 的相对精度是 5e-4；细化里一次 `im2col @ W` 是 27×C（C 最大 512）项的归约，
   若累加精度参与结果，fp16→fp32 **必然**在第四、五位有效数字上改变数值；
@@ -469,9 +490,9 @@ python3 npu_om/validate/compare_full.py --weights … --om-dir /work/om \
 * 只有一个解释：**GEMM 精度对最终偏差的贡献低于本次对比的观测分辨率**（相对量级 <1e-6），
   即误差 100% 来自 GEMM 之外的环节。
 
-这是"排除法"证据，不是"找到了原因"的证据——两者在 13.5 里分开写。
+这是"排除法"证据，不是"找到了原因"的证据——两者在 14.5 里分开写。
 
-### 13.5 误差在哪：一个待证伪的推断
+### 14.5 误差在哪：一个待证伪的推断
 
 已知事实：单阶段与参考差 1e-3~1e-2（§5），端到端却是 6.8e-2（8 视角）到 2.0e-1（单视角）。
 中间必然有放大环节。最符合现有证据的机制是**离散量化**：
@@ -490,7 +511,7 @@ python3 npu_om/validate/compare_full.py --weights … --om-dir /work/om \
 要证实（或证伪）它，最小实验是：把 `bins` 的计算强制在 CPU fp64 上做、其余不变，看端到端误差
 是否显著下降。**本轮未做。**
 
-### 13.6 对交付口径的影响
+### 14.6 对交付口径的影响
 
 | 场景 | `local_points` | 其他输出 |
 | --- | ---: | --- |
@@ -501,12 +522,12 @@ python3 npu_om/validate/compare_full.py --weights … --om-dir /work/om \
 偏差随视角减少而放大，与"多视角约束几何"一致；真实负载（4~13 机位）落在 6.8e-2 这一档。
 
 顺带记录一条**已撤回的建议**：本 README 早期版本把"细化 GEMM 改 fp32"列为收敛手段，
-13.3 的反证已否定它，不要再重走。
+14.3 的反证已否定它，不要再重走。
 
 唯一还没被排除的变量是**几何路径本身的精度**（`force_fp32` 或对 MatMul 用 `keep_dtype`）。
 成本高、收益未知，本轮明确不做。
 
-### 13.7 附注：fp32 那 12.8× 不是设备慢
+### 14.7 附注：fp32 那 12.8× 不是设备慢
 
 跑 fp32 时 `npu-smi` 的 AICore 一直是 0%，进程 CPU 315% —— 时间花在主机侧：
 `OMConv` 每次调用都重建整张表，512 通道时表是 `147457×512×4 B = 302 MB`，fp32 让这份开销翻倍。

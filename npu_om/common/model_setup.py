@@ -1,22 +1,22 @@
-"""Load pi4 on a machine without CUDA / without flex_gemm.
+"""Load pi4 without CUDA and with the torch sparse backend.
 
-The upstream package imports ``flex_gemm`` (CUDA/Triton sparse convolution) at
-module import time, and ``Pi4.forward`` refuses to run without CUDA.  For the
-OM port we only need the dense subgraphs (encoder, geometry decoder, point
-head) plus a CPU reference, so this module:
+``pi4/models/refiner.py`` imports ``flex_gemm`` (upstream: CUDA/Triton sparse
+convolution) at module import time, and ``Pi4.forward`` refuses to run without
+CUDA.  This port replaces the sparse layers with ``flex_gemm_npu`` (torch
+mirrors of the CUDA kernels) and only needs the dense subgraphs plus that
+backend, so this module:
 
-* installs a parameter-free ``flex_gemm`` stub so ``import pi4`` works,
+* aliases ``flex_gemm`` -> ``flex_gemm_npu`` so ``import pi4`` works,
 * builds the model on the ``meta`` device and loads the safetensors checkpoint
   with ``assign=True``, so only weights that actually exist are materialised,
-* verifies that every weight required by the subgraphs we do export was found
-  (a silently-missing weight would otherwise surface as a meta-tensor error
-  much later).
+* verifies that every weight required by the subgraphs was found (a
+  silently-missing weight would otherwise surface as a meta-tensor error much
+  later).
 """
 
 from __future__ import annotations
 
 import sys
-import types
 
 import torch
 
@@ -26,7 +26,7 @@ DENSE_PREFIXES = (
     "camera_head.", "metric_head.", "depth_refiner.",
 )
 
-_REAL_SPARSE = None
+_ALIASED = False
 
 
 def sanitize_random_init(model, seed=0):
@@ -53,53 +53,27 @@ def sanitize_random_init(model, seed=0):
     return model
 
 
-class _StubModule(torch.nn.Module):
-    """Stand-in for a flex_gemm operator: param-free, refuses to be called."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__()
-        self._args = args
-        self._kwargs = kwargs
-
-    def forward(self, *args, **kwargs):  # pragma: no cover - guard rail
-        raise RuntimeError(
-            f"{type(self).__name__} is a stub: sparse refinement must go through "
-            "npu_om/sparse (OM GEMM path) or an explicit CPU implementation"
-        )
-
-
 def install_flex_gemm_stub(force: bool = False):
-    """Make ``import flex_gemm.nn`` succeed without the real CUDA package."""
-    global _REAL_SPARSE
-    if not force and "flex_gemm" in sys.modules and _REAL_SPARSE is None:
+    """Point ``import flex_gemm`` -- what ``pi4.models.refiner`` uses -- at
+    ``flex_gemm_npu``, whose sparse layers are the torch backend.
+
+    Upstream is deliberately not tried first: this route runs on an NPU box,
+    where importing the real package needs Triton and a compiled CUDA
+    extension.  ``flex_gemm.nn`` is registered as well -- without it Python
+    resolves the submodule through ``flex_gemm_npu.__path__`` and loads
+    ``nn/__init__.py`` a second time, so every class exists twice and
+    ``isinstance`` checks miss.
+    """
+    global _ALIASED
+    if not force and _ALIASED:
         return
-    try:  # a real install is strictly better; use it when present
-        import flex_gemm.nn  # noqa: F401
+    import flex_gemm_npu
+    import flex_gemm_npu.nn
 
-        _REAL_SPARSE = True
-        return
-    except Exception:
-        pass
-
-    # CPU implementations that keep flex_gemm's parameter layout and call
-    # signature, so the real depth_refiner weights load and the refinement can
-    # run (and later be swapped for the OM GEMM per call).
-    from npu_om.sparse.flex_gemm_cpu import (
-        SparsePool3d,
-        SparseUpsample3d,
-        SubmanifoldConv3d,
-    )
-
-    pkg = types.ModuleType("flex_gemm")
-    pkg.__path__ = []  # mark as package
-    sub = types.ModuleType("flex_gemm.nn")
-    sub.SubmanifoldConv3d = SubmanifoldConv3d
-    sub.SparsePool3d = SparsePool3d
-    sub.SparseUpsample3d = SparseUpsample3d
-    pkg.nn = sub
-    sys.modules["flex_gemm"] = pkg
-    sys.modules["flex_gemm.nn"] = sub
-    _REAL_SPARSE = False
+    sys.modules["flex_gemm"] = flex_gemm_npu
+    sys.modules["flex_gemm.nn"] = flex_gemm_npu.nn
+    _ALIASED = True
+    print("[model] sparse layers -> flex_gemm_npu (torch backend)")
 
 
 def load_model(weights, dtype=torch.float32, required_prefixes=DENSE_PREFIXES):
@@ -125,8 +99,7 @@ def load_model(weights, dtype=torch.float32, required_prefixes=DENSE_PREFIXES):
 
     state = load_file(str(weights), device="cpu")
     present = set(model.state_dict().keys())
-    # The flex_gemm stub is parameter-free, so the checkpoint's sparse/motion
-    # tensors legitimately have no home in the model. Anything else that is
+    # Only the motion branch has no home here (it is not ported); anything else
     # unexpected points at a real mismatch.
     ignored_prefixes = ("motion_decoder.", "tracker.", "motion_mask.")
     unexpected = sorted(
@@ -140,7 +113,7 @@ def load_model(weights, dtype=torch.float32, required_prefixes=DENSE_PREFIXES):
         )
     ignored = len(set(state) - present - set(unexpected))
     if ignored:
-        print(f"[model] {ignored} sparse/motion tensors skipped (stub path, not used here)")
+        print(f"[model] {ignored} motion tensors skipped (branch not ported here)")
 
     model.load_state_dict(state, strict=False, assign=True)
 
@@ -160,6 +133,6 @@ def load_model(weights, dtype=torch.float32, required_prefixes=DENSE_PREFIXES):
     meta_rest = sum(1 for tensor in model.state_dict().values() if tensor.is_meta)
     print(
         f"[model] dense weights loaded: {loaded_dense}, "
-        f"still meta (sparse/motion, not used here): {meta_rest}"
+        f"still meta (motion branch, not ported here): {meta_rest}"
     )
     return model.eval(), state

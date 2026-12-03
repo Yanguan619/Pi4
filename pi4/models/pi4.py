@@ -27,7 +27,7 @@ class Pi4(nn.Module):
         self.motion_mask = MotionMask()
 
     @classmethod
-    def from_pretrained(cls, model_id="yyfz233/Pi4", *, revision=None):
+    def from_pretrained(cls, model_id="yyfz233/Pi4", *, revision=None, strict=True):
         from safetensors.torch import load_file
 
         location = Path(model_id)
@@ -44,7 +44,7 @@ class Pi4(nn.Module):
         state = load_file(str(checkpoint), device="cpu")
         with torch.device("meta"):
             model = cls()
-        model.load_state_dict(state, strict=True, assign=True)
+        model.load_state_dict(state, strict=strict, assign=True)
         return model.eval()
 
     @torch.inference_mode()
@@ -54,9 +54,9 @@ class Pi4(nn.Module):
         batch_size, frames, _, height, width = images.shape
         if min(batch_size, frames, height, width) < 1 or height % 16 or width % 16:
             raise ValueError("image dimensions must be positive multiples of 16")
-        if images.device.type != "cuda":
+        if images.device.type not in ("cuda", "npu", "cpu"):
             raise ValueError(
-                "Pi4 inference requires CUDA for sparse geometry refinement"
+                f"unsupported device {images.device} for sparse geometry refinement"
             )
         queries = None
         if query_frame is not None:

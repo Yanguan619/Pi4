@@ -13,7 +13,7 @@ import torch
 
 sys.path.insert(0, "/work/repo")
 
-from npu_om.sparse import flex_gemm_cpu as fg
+from npu_om.sparse import flex_gemm_torch as fg
 
 
 def build_case(height, width, depth_bins, dtype=torch.int32):
