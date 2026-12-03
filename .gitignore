@@ -38,6 +38,8 @@ checkpoints/
 *.pt
 *.pth
 *.log
+# npu_om 的验证证据是 .log，按交付物保留（见 npu_om/README.md 引用）
+!npu_om/reports/*.log
 
 .idea/
 .vscode/
@@ -46,3 +48,7 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# 本地临时目录（npu_om 开发期使用）
+.ref/
+.upload/

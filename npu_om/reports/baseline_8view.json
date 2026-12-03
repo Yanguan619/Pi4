@@ -1,0 +1,27 @@
+{
+  "views": 8,
+  "resolution": [
+    512,
+    288
+  ],
+  "tag": "fp32",
+  "repeats": 2,
+  "stage_median_ms": {
+    "preprocess": 127.7,
+    "encoder": 542.5,
+    "decoder": 2534.0,
+    "readout": 44.4,
+    "point_head": 514.5,
+    "refiner": 101403.4,
+    "heads": 3441.2,
+    "total": 108607.8
+  },
+  "device_wall_s": 217.3,
+  "peak_rss_mib": 3594.9,
+  "depth_range": [
+    1.442122220993042,
+    1.7310843467712402
+  ],
+  "confidence_mean": 0.11758274585008621,
+  "finite": true
+}

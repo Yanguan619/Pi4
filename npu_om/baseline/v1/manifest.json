@@ -1,0 +1,90 @@
+{
+  "baseline": "v1",
+  "measured_at_local": "2026-12-03 (Asia/Shanghai)",
+  "workload": {
+    "resolution": [
+      512,
+      288
+    ],
+    "views": 8,
+    "mode": "resident single process, all stages on device (geometry + refinement)",
+    "geometry_tag": "fp32 graph + allow_fp32_to_fp16",
+    "point_head": "fp32 graph + allow_fp32_to_fp16",
+    "sparse_gemm": "fp16 graph + must_keep_origin_dtype, table_rows=147457, rows=8192"
+  },
+  "environment": {
+    "python": "3.11.10",
+    "platform": "Linux-5.10.0-aarch64-with-glibc2.39",
+    "torch": "2.9.0+cpu",
+    "onnx": "1.14.0",
+    "onnxslim": "0.1.94",
+    "cann_version": "/usr/local/Ascend/cann-9.0.T3",
+    "cann_dir": "/usr/local/Ascend/cann-9.0.T3",
+    "atc_path": "/usr/local/Ascend/ascend-toolkit/latest/bin/atc",
+    "driver_version": "24.1.t35",
+    "device": "310P7 (npu-smi board query is refused on this RC board)"
+  },
+  "artifacts": {
+    "encoder_t8_288x512_fp32.om": {
+      "path": "/work/om/encoder_t8_288x512_fp32.om",
+      "bytes": 470284525,
+      "sha256": "7beb884d6bb98727e3d7d7cab42c3b0bcb0dba1446de4e436b9bf877c33e82ff"
+    },
+    "frame_t8_288x512_fp32.om": {
+      "path": "/work/om/frame_t8_288x512_fp32.om",
+      "bytes": 25889667,
+      "sha256": "0ed61083b81c4976b090d111d7c8c6592fd71de228caba94118f9e1e7e48a8bc"
+    },
+    "global_t8_288x512_fp32.om": {
+      "path": "/work/om/global_t8_288x512_fp32.om",
+      "bytes": 25937389,
+      "sha256": "f7710d5a4be6efbd459d9a3efc4fdb8f535812b67ba9705d4204774442018934"
+    },
+    "readout_t8_288x512_fp32.om": {
+      "path": "/work/om/readout_t8_288x512_fp32.om",
+      "bytes": 25878309,
+      "sha256": "ee2ea52084ab3677f98304cb4c504c700043eb7aa6289a75e876a04b6f131137"
+    },
+    "point_288x512.om": {
+      "path": "/work/om/point_288x512.om",
+      "bytes": 52486097,
+      "sha256": "cf7957136278370e4223b9f294710585cc71b5259ba935adc588a00fac106e64"
+    },
+    "sparse_gemm_c32.om": {
+      "path": "/work/om_sparse512/sparse_gemm_c32.om",
+      "bytes": 80398,
+      "sha256": "390ca52e1ec0cc9d71f35cf86f470d927b53bf8c87759cfc76762633d73edf91"
+    },
+    "sparse_gemm_c64.om": {
+      "path": "/work/om_sparse512/sparse_gemm_c64.om",
+      "bytes": 246014,
+      "sha256": "ff6dd5de2f681d8386e4a24746b53442138a7ed00b9d9cffef2d851722daf532"
+    },
+    "sparse_gemm_c128.om": {
+      "path": "/work/om_sparse512/sparse_gemm_c128.om",
+      "bytes": 909988,
+      "sha256": "6d003a0cc06b077177868460341703f183b04dff61e65b09e0f05e22f3331500"
+    },
+    "sparse_gemm_c256.om": {
+      "path": "/work/om_sparse512/sparse_gemm_c256.om",
+      "bytes": 3563806,
+      "sha256": "98a2ea7614f07b5576734c6f8c7c77bf133f6e6cd7a47d41a007992e502acf30"
+    },
+    "sparse_gemm_c512.om": {
+      "path": "/work/om_sparse512/sparse_gemm_c512.om",
+      "bytes": 14180625,
+      "sha256": "a3c7ce8299ae1fa000626976b57ddfa3fdb684814d252141c48a0c27cf85bba8"
+    },
+    "pi4_geom.safetensors": {
+      "path": "/work/weights/pi4_geom.safetensors",
+      "bytes": 794564606,
+      "sha256": "7d3a88484fce914c3708a4f901f2e27ae4e893facedcaa656d8c0063e95b1deb"
+    },
+    "real_frame.png": {
+      "path": "/work/omtest/real_frame.png",
+      "bytes": 232110,
+      "sha256": "a598ffcada7551df02fa79a488964dd6d5722d22c5e8ac0ad9b2559241d49458"
+    }
+  },
+  "missing": []
+}

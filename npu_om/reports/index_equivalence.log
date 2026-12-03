@@ -1,0 +1,5 @@
+[neighbour_index] shape=(768, 27) identical=True missing=18870
+[submanifold_conv] identical=True max_abs=0.000e+00
+[sparse_pool] coords identical=True feats max_abs=0.000e+00
+[sparse_upsample] identical=True
+INDEX_EQUIVALENCE_OK

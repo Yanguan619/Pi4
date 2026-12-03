@@ -1,0 +1,28 @@
+[manifest] /work/om/baseline_manifest.json  artifacts=12 missing=0
+     470284525  7beb884d6bb98727…  encoder_t8_288x512_fp32.om
+      25889667  0ed61083b81c4976…  frame_t8_288x512_fp32.om
+      25937389  f7710d5a4be6efbd…  global_t8_288x512_fp32.om
+      25878309  ee2ea52084ab3677…  readout_t8_288x512_fp32.om
+      52486097  cf7957136278370e…  point_288x512.om
+         80398  390ca52e1ec0cc9d…  sparse_gemm_c32.om
+        246014  ff6dd5de2f681d83…  sparse_gemm_c64.om
+        909988  6d003a0cc06b0771…  sparse_gemm_c128.om
+       3563806  98a2ea7614f07b55…  sparse_gemm_c256.om
+      14180625  a3c7ce8299ae1fa0…  sparse_gemm_c512.om
+     794564606  7d3a88484fce914c…  pi4_geom.safetensors
+        232110  a598ffcada7551df…  real_frame.png
+
+[verify] against /work/repo/npu_om/baseline/v1/manifest.json (frozen as v1)
+  ok        encoder_t8_288x512_fp32.om
+  ok        frame_t8_288x512_fp32.om
+  ok        global_t8_288x512_fp32.om
+  ok        readout_t8_288x512_fp32.om
+  ok        point_288x512.om
+  ok        sparse_gemm_c32.om
+  ok        sparse_gemm_c64.om
+  ok        sparse_gemm_c128.om
+  ok        sparse_gemm_c256.om
+  ok        sparse_gemm_c512.om
+  ok        pi4_geom.safetensors
+  ok        real_frame.png
+BASELINE_MATCH

@@ -1,0 +1,13 @@
+[model] dense weights loaded: 607, still meta (sparse/motion, not used here): 712
+[in ] (2, 3, 128, 128)
+[enc+dec] 2.8s geometry=(2, 69, 1024)
+[point] rays=(1, 128, 128, 2) depth=(1, 128, 128) logits=(1, 128, 128) feature=(1, 1026, 8, 8)
+        finite=True depth range=[0.162, 0.335]
+[refine] 103.0s points=(1, 128, 128, 3) finite=True
+Traceback (most recent call last):
+  File "/work/repo/npu_om/sparse/smoke_refiner.py", line 89, in <module>
+    main()
+  File "/work/repo/npu_om/sparse/smoke_refiner.py", line 83, in main
+    print(f"         depth absmax={points[..., 3].abs().max():.3f}")
+                                   ~~~~~~^^^^^^^^
+IndexError: index 3 is out of bounds for dimension 1 with size 3

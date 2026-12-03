@@ -1,0 +1,106 @@
+{
+  "baseline_512x288_8views": {
+    "source": "reports/baseline_8view.json (2 次取中位数)",
+    "stage_median_ms": {
+      "preprocess": 127.7,
+      "encoder": 542.5,
+      "decoder": 2534.0,
+      "readout": 44.4,
+      "point_head": 514.5,
+      "refiner": 101403.4,
+      "heads": 3441.2,
+      "total": 108607.8
+    },
+    "total_s": 108.61,
+    "device_wall_s_two_runs": 217.3,
+    "peak_rss_mib": 3594.9,
+    "depth_range": [
+      1.442122220993042,
+      1.7310843467712402
+    ],
+    "confidence_mean": 0.11758274585008621,
+    "finite": true,
+    "reference_cpu_total_s": 371.3,
+    "v038_record_total_s": 80.442,
+    "ratio_vs_v038": 1.35
+  },
+  "per_stage_rel_l2": {
+    "acfp16_t1": {
+      "encoder": 0.004311,
+      "decoder": 0.007897,
+      "camera_pose": 0.000634,
+      "metric_scale": 0.004739,
+      "point/rays": 0.000382,
+      "point/log_depth": 0.013037,
+      "point/logits": 0.001784,
+      "point/feature": 0.007888
+    },
+    "fp32_allow_t1": {
+      "encoder": 0.004371,
+      "decoder": 0.007855,
+      "camera_pose": 0.000632,
+      "metric_scale": 0.004861,
+      "point/rays": 0.000369,
+      "point/log_depth": 0.013356,
+      "point/logits": 0.001763,
+      "point/feature": 0.007847
+    },
+    "fp32_allow_t8": {
+      "encoder": 0.004232,
+      "decoder": 0.008028,
+      "camera_pose": 0.000798,
+      "metric_scale": 0.001731,
+      "point/rays": 0.001029,
+      "point/log_depth": 0.037376,
+      "point/logits": 0.001524,
+      "point/feature": 0.008111
+    }
+  },
+  "end_to_end_512x288": {
+    "8views": {
+      "source": "reports/pipeline_om_compare_512.log",
+      "local_points": 0.06792,
+      "confidence": 0.01524,
+      "camera_poses": 0.006455,
+      "metric_scale": 0.02081,
+      "ref_s": 371.3,
+      "om_s": 107.7
+    },
+    "1view": {
+      "source": "reports/cmp_1view_fp16.log",
+      "local_points": 0.1995,
+      "confidence": 0.03691,
+      "camera_poses": 0.01337,
+      "metric_scale": 0.05478,
+      "ref_s": 46.8,
+      "om_s": 15.0
+    },
+    "1view_fp32_sparse_gemm": {
+      "source": "reports/cmp_1view_fp32.log",
+      "local_points": 0.1995,
+      "confidence": 0.03691,
+      "camera_poses": 0.01337,
+      "metric_scale": 0.05478,
+      "om_s": 191.5,
+      "note": "与 fp16 逐位相同 -> 稀疏 GEMM 精度不是误差源（见 README §13）"
+    }
+  },
+  "sparse_conv_vs_flex_gemm": {
+    "source": "reports/sparse_gemm_validation.log",
+    "rel_max_err": 0.0004191,
+    "note": "对真 flex_gemm（纯 PyTorch 路径）对拍；CPU 侧实现 max_abs_err = 0"
+  },
+  "index_equivalence": {
+    "source": "reports/index_equivalence.log",
+    "result": "INDEX_EQUIVALENCE_OK",
+    "note": "向量化索引 vs Python 参照：conv max_abs=0.0，池化/上采样完全相同"
+  },
+  "pipeline_64x64": {
+    "source": "reports/pipeline_om_compare.log",
+    "local_points": 0.04395,
+    "confidence": 0.01391,
+    "camera_poses": 0.01851,
+    "metric_scale": 0.001655,
+    "verdict": "PIPELINE_OM_PASS（当时的 5e-2 门限）"
+  }
+}

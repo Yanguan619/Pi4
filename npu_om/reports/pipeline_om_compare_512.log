@@ -1,0 +1,26 @@
+[model] dense weights loaded: 607, still meta (sparse/motion, not used here): 712
+[in ] (8, 288, 512, 3) 512x288
+[ref] 371.3s (torch CPU, all stages)
+[model] dense weights loaded: 607, still meta (sparse/motion, not used here): 712
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.691.338 [client_manager.cpp:462][GetClientRunMode][tid:65088] runningMode:0
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.691.450 [client_manager.cpp:126][GetInstance][tid:65088] [ClientManager] Current mode:2
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.691.499 [thread_mode_manager.cpp:70][Open][tid:65088] [ThreadModeManager] enter into open process deviceId[0] rankSize[0]
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.692.682 [thread_mode_manager.cpp:280][HandleAICPUPackage][tid:65088] begin load aicpu package dstPath[/root/], srcpath[/usr/local/Ascend/ascend-toolkit/latest/opp/Ascend310P/aicpu/] file[Ascend310P-aicpu_syskernels.tar.gz]
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.692.760 [package_worker.cpp:337][LoadAICPUPackageForThreadMode][tid:65088] Package checkcode is [52605468]
+[WARNING] TDT(65088,python3):2026-12-03-15:54:13.692.817 [package_worker.cpp:341][LoadAICPUPackageForThreadMode][tid:65088] Open aicpu_package_install.info verifyFile[/root/aicpu_package_install.info], strerror[File exists]
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.693.132 [thread_mode_manager.cpp:280][HandleAICPUPackage][tid:65088] begin load aicpu package dstPath[/root/], srcpath[/usr/local/Ascend/ascend-toolkit/latest/opp/Ascend310P/aicpu/] file[Ascend310P-aicpu_extend_syskernels.tar.gz]
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.693.197 [package_worker.cpp:337][LoadAICPUPackageForThreadMode][tid:65088] Package checkcode is [10729130]
+[WARNING] TDT(65088,python3):2026-12-03-15:54:13.693.682 [package_worker.cpp:341][LoadAICPUPackageForThreadMode][tid:65088] Open aicpu_package_install.info verifyFile[/root/extend_aicpu_package_install.info], strerror[File exists]
+[WARNING] TDT(65088,python3):2026-12-03-15:54:13.822.204 [thread_mode_manager.cpp:115][StartCallAICPU][tid:65088] [ThreadModeManager] Can not open libaicpu_scheduler.so, deviceId[0], reason[/usr/lib64/libaicpu_scheduler.so: cannot open shared object file: No such file or directory]
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.828.336 [thread_mode_manager.cpp:159][SetAICPUProfilingCallback][tid:65088] [ThreadModeManager] profiling callback is nullptr, skip set aicpu profiling callback
+[INFO] TDT(65088,python3):2026-12-03-15:54:13.862.905 [client_manager.cpp:195][SetProfilingCallback][tid:65088] [TsdClient] set profiling callback success
+[om ] 20 convolutions on device
+[om ] 107.7s
+[cmp]
+  local_points   rel_max_err=6.792e-02 max_abs=1.138e-01 (ref max 1.675)
+  confidence     rel_max_err=1.524e-02 max_abs=3.719e-03 (ref max 0.244)
+  camera_poses   rel_max_err=6.455e-03 max_abs=6.455e-03 (ref max 1.000)
+  metric_scale   rel_max_err=2.081e-02 max_abs=3.061e-02 (ref max 1.471)
+
+worst rel = 6.792e-02
+PIPELINE_OM_MISMATCH
